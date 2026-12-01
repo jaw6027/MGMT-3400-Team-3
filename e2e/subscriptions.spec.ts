@@ -154,6 +154,9 @@ test("standalone preview: separate logins share one trial and enforce manager tr
   test.skip(!preview, "Independent preview accounts are required.");
   await subscriptions(page);
   await button(page, "Start 30-day trial with Plus").click();
+  await expect(page.getByLabel("Household subscription status")).toContainText(
+    "30-day free trial · Plus",
+  );
   const trial = await subscriptionState(page);
   await switchAccount(page, "jordan@splitcart.demo");
   await subscriptions(page);
