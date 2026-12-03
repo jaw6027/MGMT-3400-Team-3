@@ -338,3 +338,8 @@ For a classroom walkthrough, use **Use sample utility PDF** or **Use sample mixe
 **Balances → Open month-end review** separates consent to proposed spending, approval of a month-end statement, and receipt confirmation for a payment. Proposals show fixed equal shares and need each current roommate's approval; approval does not post an expense. Completed-month statements include expense/share and repayment details plus opening/closing balances. Each reviewer approves or requests changes, with notes and timestamps. Changed records require a new statement revision with fresh approvals; older snapshots remain visible. Cash/Venmo/Zelle receipt confirmation remains a separate receiver-only action.
 
 Apply `202612030001_month_review.sql` for live use. The browser preview supports the workflow with separate local sample logins. See [rules, limitations and deployment](docs/payments.md#month-end-statements-and-expense-approval).
+
+
+Month-end statements now offer **Download statement PDF** for every revision. The download includes expense shares, opening/closing balances, recorded repayments, review notes/status and timestamps, with clear warnings on changed or superseded revisions. Web downloads a PDF; native opens the save/share sheet. Generation is local, works with sample-account previews, and does not change approvals or confirm payment receipt. No new database migration is needed for PDF export.
+
+[Example downloaded statement PDF (sample data)](docs/previews/month-end-statement.pdf).

@@ -3,7 +3,9 @@ import { View } from "react-native";
 import { useStore } from "./store";
 import { Button, Field, Title, Txt, s, C } from "./ui";
 import { equalSplit, money, parseMoney, today } from "./core";
-import { uid } from "./backend";
+import { uid, loadData } from "./backend";
+import { browserPreviewEnabled } from "./browserPreview";
+import { downloadStatement } from "./downloadStatement";
 import {
   ReviewCommand,
   statementChanged,
@@ -39,6 +41,36 @@ export function MonthEndReview() {
       await st.reviewAction(cmd, review.version);
     } catch (e: any) {
       setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const exportPdf = async (id: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      // Refresh shared reviews before export so another roommate's decision or
+      // a newer revision is reflected in the downloaded status.
+      const current = st.demo && !browserPreviewEnabled ? st : await loadData();
+      if (!current.household || current.household.id !== st.household?.id)
+        throw new Error("Your household changed. Refresh before downloading.");
+      const latest = current.monthReview;
+      const statement = latest?.statements.find((x) => x.id === id);
+      if (!statement)
+        throw new Error("Statement unavailable. Refresh and try again.");
+      await downloadStatement({
+        statement,
+        householdName: current.household.name,
+        currency: current.household.currency,
+        changed: statementChanged(statement, current),
+        superseded: latest!.statements.some(
+          (x) => x.month === statement.month && x.revision > statement.revision,
+        ),
+        exportedAt: new Date().toISOString(),
+      });
+    } catch (e: any) {
+      setError(`Could not download PDF. ${e.message}`);
     } finally {
       setBusy(false);
     }
@@ -267,6 +299,12 @@ export function MonthEndReview() {
                             ? "Ledger changed — issue a new revision; previous approvals do not cover these changes"
                             : statementStatus(x)}
                       </Txt>
+                      <Button
+                        secondary
+                        label={`Download statement PDF ${x.month} revision ${x.revision}`}
+                        disabled={busy}
+                        onPress={() => void exportPdf(x.id)}
+                      />
                       <Txt>
                         Monthly expenses: {fmt(t.spent)} · Confirmed/recorded
                         repayments: {fmt(t.paid)}

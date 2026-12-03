@@ -1,3 +1,5 @@
+import { PDFDocument } from "pdf-lib";
+import { readFile } from "node:fs/promises";
 import { test, expect, Page } from "@playwright/test";
 const button = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
@@ -62,6 +64,17 @@ test("expense consent, statement review, and payment receipt remain independent 
   await expect(
     page.getByText("Approved by all reviewers", { exact: true }),
   ).toBeVisible();
+  const downloadEvent = page.waitForEvent("download");
+  await button(page, "Download statement PDF 2026-10 revision 1").click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(
+    /^splitcart-statement-2026-10-r1-.*\.pdf$/,
+  );
+  const bytes = await readFile((await download.path())!);
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  const pdf = await PDFDocument.load(bytes);
+  expect(pdf.getTitle()).toBe("SplitCart statement 2026-10 revision 1");
+  expect(pdf.getPageCount()).toBeGreaterThan(0);
   const after = await page.evaluate(() => {
     const d = JSON.parse(localStorage.getItem("splitcart-browser-preview-v1")!);
     return {
@@ -86,4 +99,7 @@ test("expense consent, statement review, and payment receipt remain independent 
   await expect(
     page.getByText("Superseded — review the latest revision", { exact: true }),
   ).toBeVisible();
+  const historicalDownload = page.waitForEvent("download");
+  await button(page, "Download statement PDF 2026-10 revision 1").click();
+  expect((await historicalDownload).suggestedFilename()).toMatch(/2026-10-r1-/);
 });

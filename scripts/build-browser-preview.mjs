@@ -58,6 +58,10 @@ html = html.replace(
     let js = fs.readFileSync(path.join(base, url.replace(/^\//, "")), "utf8");
     for (const asset of assets)
       js = js.split(asset.uri).join(inline(asset.file));
+    // Preserve third-party license notices without trailing comment whitespace.
+    js = js.replace(/\/\*![\s\S]*?\*\//g, (notice) =>
+      notice.replace(/[ \t]+$/gm, ""),
+    );
     js = js.replace(/<\/script/gi, "<\\/script");
     return `<script>${js}</script>`;
   },
