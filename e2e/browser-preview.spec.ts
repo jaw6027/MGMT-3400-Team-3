@@ -1149,9 +1149,26 @@ test("spending breakdown filters dates and excludes repayment totals", async ({
       /Repayments, card fees, shopping plans, and future recurring schedules are excluded/,
     ),
   ).toBeVisible();
+  // Seed dates are relative to today and can cross a month boundary.
+  const previousMonthTotal = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const saved = JSON.parse(
+      localStorage.getItem("splitcart-browser-preview-v1")!,
+    );
+    const cents = saved.expenses
+      .filter((e: any) => e.date.slice(0, 7) === prefix)
+      .reduce((n: number, e: any) => n + e.cents, 0);
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+    }).format(cents / 100);
+  });
   await page.getByRole("button", { name: "Last month", exact: true }).click();
   await expect(
-    report.getByText("Total spent: $0.00", { exact: true }),
+    report.getByText(`Total spent: ${previousMonthTotal}`, { exact: true }),
   ).toBeVisible();
 });
 

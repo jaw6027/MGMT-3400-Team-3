@@ -332,3 +332,9 @@ Trial/renewal dates, scheduled upgrades/downgrades, cancellation, reactivation, 
 In **Overview → Spending by category**, the pie chart and legend show category amounts and percentages with the existing period filters. Mixed receipts support item-level categories, including proportional tax/tip/discount allocation without double counting. Saving, editing or deleting an expense updates the chart; older expenses retain their purchase-category behavior.
 
 For a classroom walkthrough, use **Use sample utility PDF** or **Use sample mixed receipt PDF**, review and save, then inspect Overview. These buttons load known sample facts and **do not perform OCR**. Actual image/PDF extraction requires the optional configured external service; manual entry remains available. Deploy `verify-document` and migration `202611260002_documents_spending.sql` for verified live uploads. See [preview steps, privacy, duplicate rules, calculations and deployment](docs/documents-spending.md).
+
+## Month-end review and proposed expenses
+
+**Balances → Open month-end review** separates consent to proposed spending, approval of a month-end statement, and receipt confirmation for a payment. Proposals show fixed equal shares and need each current roommate's approval; approval does not post an expense. Completed-month statements include expense/share and repayment details plus opening/closing balances. Each reviewer approves or requests changes, with notes and timestamps. Changed records require a new statement revision with fresh approvals; older snapshots remain visible. Cash/Venmo/Zelle receipt confirmation remains a separate receiver-only action.
+
+Apply `202612030001_month_review.sql` for live use. The browser preview supports the workflow with separate local sample logins. See [rules, limitations and deployment](docs/payments.md#month-end-statements-and-expense-approval).

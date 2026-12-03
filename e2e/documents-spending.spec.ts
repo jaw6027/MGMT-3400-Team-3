@@ -208,14 +208,27 @@ test("mixed-category itemized documents allocate adjustments once and retain dat
     "Groceries",
     "Household",
   ]);
+  const lastMonth = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const lastMonthCents = (await records(page))
+    .filter((e: any) => e.date.slice(0, 7) === lastMonth)
+    .reduce((n: number, e: any) => n + e.cents, 0);
   await button(page, "Last month").click();
   await expect(
-    page.getByText("Total spent: $0.00", { exact: true }),
+    page.getByText(`Total spent: ${money(lastMonthCents)}`, { exact: true }),
   ).toBeVisible();
-  await button(page, "All time").click();
-  expect(await page.getByText(/^Total spent:/).innerText()).toContain(
-    money(base + 3300),
+  const allTimeCents = (await records(page)).reduce(
+    (n: number, e: any) => n + e.cents,
+    0,
   );
+  await button(page, "All time").click();
+  await expect(
+    page.getByText(`Total spent: ${money(allTimeCents)}`, { exact: true }),
+  ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1050 });
   await expect(page.getByLabel(/^Household spending pie chart/)).toBeVisible();
   await page.screenshot({

@@ -1,3 +1,4 @@
+import { applyReview, emptyReview, MonthReview } from "./monthEnd";
 import {
   assertDocumentDuplicates,
   validateDocument,
@@ -70,6 +71,7 @@ type User = {
 };
 type PreviewMember = Member & { household_id: string };
 type Database = {
+  monthReviews?: Record<string, MonthReview>;
   documents?: Record<string, ReceiptDocument>;
   subscriptions?: Record<string, HouseholdSubscription>;
   splitTemplates?: SplitTemplate[];
@@ -344,6 +346,39 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
             )
               next.version++;
             db.subscriptions[house] = next;
+            await save(db);
+            return json(next);
+          }
+          if (
+            name === "month_review_snapshot" ||
+            name === "month_review_apply"
+          ) {
+            const house = payload.household_id;
+            if (!active || active.household_id !== house)
+              throw new Error("Only active household members can review.");
+            db.monthReviews ||= {};
+            const old = db.monthReviews[house] || emptyReview();
+            const next =
+              name === "month_review_apply"
+                ? applyReview(
+                    old,
+                    {
+                      members: db.members.filter(
+                        (m) => m.household_id === house,
+                      ),
+                      expenses: db.expenses.filter(
+                        (e) => e.household_id === house,
+                      ),
+                      repayments: db.repayments.filter(
+                        (r) => r.household_id === house,
+                      ),
+                    },
+                    user.id,
+                    payload.command,
+                    payload.expected_version,
+                  )
+                : old;
+            db.monthReviews[house] = next;
             await save(db);
             return json(next);
           }

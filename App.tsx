@@ -1,3 +1,4 @@
+import { MonthEndReview } from "./src/MonthEndReview";
 import { sampleHouseholdDocument } from "./src/demoDocuments";
 import * as DocumentPicker from "expo-document-picker";
 import { prepareDocument, openDocument } from "./src/backend";
@@ -1501,6 +1502,7 @@ function Balances({ onRepay }: { onRepay: () => void }) {
       </View>
       <PaymentsPanel />
       <ExternalPayments />
+      <MonthEndReview />
       <CashPayments />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
         {st.members.map((m, i) => (

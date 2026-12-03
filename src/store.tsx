@@ -1,3 +1,4 @@
+import { applyReview, emptyReview, ReviewCommand } from "./monthEnd";
 import { assertDocumentDuplicates } from "./documents";
 import {
   applySubscription,
@@ -389,6 +390,33 @@ export function Provider({ children }: { children: React.ReactNode }) {
       }
       await refresh();
     }
+  };
+  const reviewAction = async (command: ReviewCommand, version: number) => {
+    if (demo)
+      return groceryLocalLock(async () => {
+        const raw = await AsyncStorage.getItem("splitcart-demo-v1");
+        const latest: Data = raw ? JSON.parse(raw) : dataRef.current;
+        const next = {
+          ...latest,
+          monthReview: applyReview(
+            latest.monthReview || emptyReview(),
+            latest,
+            user!.id,
+            command,
+            version,
+          ),
+        };
+        await AsyncStorage.setItem("splitcart-demo-v1", JSON.stringify(next));
+        dataRef.current = next;
+        setData(next);
+      });
+    const { error } = await client().rpc("month_review_apply", {
+      household_id: dataRef.current.household!.id,
+      command,
+      expected_version: version,
+    });
+    if (error) throw error;
+    await refresh();
   };
   const saveExpense = async (e: Expense, shoppingId?: string) => {
     validateExpense(e, dataRef.current.members);
@@ -947,6 +975,9 @@ export function Provider({ children }: { children: React.ReactNode }) {
         error,
         setError,
         refresh,
+        reviewAction,
+        monthReview: data.monthReview || emptyReview(),
+        monthReviewAvailable: data.monthReviewAvailable !== false,
         saveExpense,
         deleteExpense,
         repay,
@@ -1026,6 +1057,9 @@ export function useStore(): Data & {
   undoChore: (entry: ChoreCompletion) => Promise<void>;
   saveShoppingItem: (item: ShoppingItem) => Promise<void>;
   deleteShoppingItem: (id: string) => Promise<void>;
+  monthReview: import("./monthEnd").MonthReview;
+  monthReviewAvailable: boolean;
+  reviewAction: (command: ReviewCommand, version: number) => Promise<void>;
   saveExpense: (e: Expense, shoppingId?: string) => Promise<void>;
   deleteExpense: (e: Expense) => Promise<void>;
   repay: (r: Repayment) => Promise<void>;

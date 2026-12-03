@@ -5,6 +5,7 @@ export default defineConfig({
   testIgnore: [],
   testMatch: [
     "**/browser-preview.spec.ts",
+    "**/month-end.spec.ts",
     "**/subscriptions.spec.ts",
     "**/documents-spending.spec.ts",
     "**/percentage-split.spec.ts",

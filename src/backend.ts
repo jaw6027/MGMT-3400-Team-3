@@ -101,6 +101,7 @@ export async function loadData(): Promise<Data> {
     templateData,
     percentageSplitsAvailable,
     subscriptionResult,
+    reviewResult,
   ] = await Promise.all([
     c.from("households").select("*").eq("id", id).single(),
     all("members"),
@@ -130,9 +131,15 @@ export async function loadData(): Promise<Data> {
       }),
       () => ({ subscription: undefined, available: false }),
     ),
+    c.rpc("month_review_snapshot", { household_id: id }).then(
+      ({ data, error }) => ({ data, available: !error }),
+      () => ({ data: null, available: false }),
+    ),
   ]);
   if (household.error) throw household.error;
   return {
+    monthReview: reviewResult.data || undefined,
+    monthReviewAvailable: reviewResult.available,
     subscription: subscriptionResult.subscription,
     subscriptionsAvailable: subscriptionResult.available,
     grocery,
