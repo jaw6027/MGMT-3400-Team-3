@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SplitCart browser preview</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body { font: 16px system-ui, sans-serif; }
+    #status { margin: 24px; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+    iframe[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <p id="status" role="status">Loading SplitCart…</p>
+  <iframe id="preview" title="SplitCart" hidden></iframe>
+  <script>
+    (function () {
+      var status = document.getElementById("status");
+      var frame = document.getElementById("preview");
+      fetch("https://raw.githubusercontent.com/jaw6027/MGMT-3400-Team-3/main/preview/index.html")
+        .then(function (response) {
+          if (!response.ok) throw new Error("The repository preview could not be loaded.");
+          return response.text();
+        })
+        .then(function (html) {
+          frame.srcdoc = html;
+          frame.hidden = false;
+          status.hidden = true;
+        })
+        .catch(function () {
+          status.textContent = "SplitCart could not load. Refresh the page to try again.";
+        });
+    }());
+  </script>
+</body>
+</html>
