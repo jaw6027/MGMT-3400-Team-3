@@ -1,3 +1,6 @@
+import { SpendingInsights } from "./src/SpendingInsights";
+import { ActivityExport } from "./src/ActivityExportCard";
+import { PaymentDisputeControls } from "./src/PaymentDisputeControls";
 import { MonthEndReview } from "./src/MonthEndReview";
 import { sampleHouseholdDocument } from "./src/demoDocuments";
 import * as DocumentPicker from "expo-document-picker";
@@ -863,6 +866,8 @@ function Main() {
                     ))}
                   </View>
                   <SpendingBreakdown />
+                  <SpendingInsights />
+                  <ActivityExport />
                   <View
                     style={{
                       flexDirection: desktop ? "row" : "column",
@@ -1596,36 +1601,39 @@ function Balances({ onRepay }: { onRepay: () => void }) {
       <View style={[s.card, { gap: 16 }]}>
         {st.repayments.length ? (
           st.repayments.map((r) => (
-            <View key={r.id} style={[s.between, { gap: 10 }]}>
-              <View style={[s.row, { gap: 12, flex: 1 }]}>
-                <View
-                  style={{
-                    backgroundColor: C.sage,
-                    padding: 10,
-                    borderRadius: 10,
-                  }}
-                >
-                  <Icon name="Check" color={C.green} />
+            <View key={r.id} style={{ gap: 10 }}>
+              <View style={[s.between, { gap: 10 }]}>
+                <View style={[s.row, { gap: 12, flex: 1 }]}>
+                  <View
+                    style={{
+                      backgroundColor: C.sage,
+                      padding: 10,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Icon name="Check" color={C.green} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Txt style={{ fontFamily: "DMSemi", fontSize: 13 }}>
+                      {name(r.from_id)} paid {name(r.to_id)}
+                    </Txt>
+                    <Txt style={{ fontSize: 10, color: C.muted, marginTop: 5 }}>
+                      {r.method === "cash"
+                        ? "Cash payment"
+                        : r.method === "venmo"
+                          ? "Venmo · receiver confirmed"
+                          : r.method === "zelle"
+                            ? "Zelle · receiver confirmed"
+                            : r.method === "bank_card"
+                              ? "Bank / card payment"
+                              : "Recorded payment"}{" "}
+                      · {shortDate(r.date)}
+                    </Txt>
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Txt style={{ fontFamily: "DMSemi", fontSize: 13 }}>
-                    {name(r.from_id)} paid {name(r.to_id)}
-                  </Txt>
-                  <Txt style={{ fontSize: 10, color: C.muted, marginTop: 5 }}>
-                    {r.method === "cash"
-                      ? "Cash payment"
-                      : r.method === "venmo"
-                        ? "Venmo · receiver confirmed"
-                        : r.method === "zelle"
-                          ? "Zelle · receiver confirmed"
-                          : r.method === "bank_card"
-                            ? "Bank / card payment"
-                            : "Recorded payment"}{" "}
-                    · {shortDate(r.date)}
-                  </Txt>
-                </View>
+                <Txt style={{ fontFamily: "DMBold" }}>{fmt(r.cents)}</Txt>
               </View>
-              <Txt style={{ fontFamily: "DMBold" }}>{fmt(r.cents)}</Txt>
+              <PaymentDisputeControls repayment={r} />
             </View>
           ))
         ) : (

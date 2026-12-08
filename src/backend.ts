@@ -102,6 +102,7 @@ export async function loadData(): Promise<Data> {
     percentageSplitsAvailable,
     subscriptionResult,
     reviewResult,
+    disputeResult,
   ] = await Promise.all([
     c.from("households").select("*").eq("id", id).single(),
     all("members"),
@@ -135,9 +136,14 @@ export async function loadData(): Promise<Data> {
       ({ data, error }) => ({ data, available: !error }),
       () => ({ data: null, available: false }),
     ),
+    all("payment_disputes")
+      .then((rows) => ({ rows, available: true }))
+      .catch(() => ({ rows: [], available: false })),
   ]);
   if (household.error) throw household.error;
   return {
+    paymentDisputes: disputeResult.rows,
+    paymentDisputesAvailable: disputeResult.available,
     monthReview: reviewResult.data || undefined,
     monthReviewAvailable: reviewResult.available,
     subscription: subscriptionResult.subscription,

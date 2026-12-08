@@ -110,6 +110,8 @@ export type ChoreCompletion = {
   voided_by?: string | null;
 };
 export type Data = {
+  paymentDisputes?: import("./paymentDisputes").PaymentDispute[];
+  paymentDisputesAvailable?: boolean;
   monthReview?: import("./monthEnd").MonthReview;
   monthReviewAvailable?: boolean;
   subscription?: HouseholdSubscription;

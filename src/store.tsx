@@ -1,3 +1,4 @@
+import { applyPaymentDispute, DisputeCommand } from "./paymentDisputes";
 import { applyReview, emptyReview, ReviewCommand } from "./monthEnd";
 import { assertDocumentDuplicates } from "./documents";
 import {
@@ -417,6 +418,45 @@ export function Provider({ children }: { children: React.ReactNode }) {
     });
     if (error) throw error;
     await refresh();
+  };
+  const disputePayment = async (command: DisputeCommand) => {
+    const house = dataRef.current.household?.id;
+    if (!house || !user) throw new Error("Join a household first.");
+    if (demo) {
+      await groceryLocalLock(async () => {
+        const raw = await AsyncStorage.getItem("splitcart-demo-v1");
+        const latest: Data = raw ? JSON.parse(raw) : dataRef.current;
+        const actor = latest.members.find(
+          (m) => m.user_id === user.id && !m.left_at,
+        );
+        const disputes = latest.paymentDisputes || [];
+        const paymentId =
+          command.type === "open"
+            ? command.repayment_id
+            : disputes.find((d) => d.id === command.id)?.repayment_id;
+        const payment = latest.repayments.find(
+          (r) => r.id === paymentId && r.household_id === house,
+        );
+        if (!actor || !payment || latest.household?.id !== house)
+          throw new Error("This payment is unavailable.");
+        await persist({
+          ...latest,
+          paymentDisputes: applyPaymentDispute(
+            disputes,
+            payment,
+            actor,
+            command,
+          ),
+        });
+      });
+      return;
+    }
+    const { error } = await client().rpc("payment_dispute_apply", {
+      household_id: house,
+      command,
+    });
+    await refresh();
+    if (error) throw error;
   };
   const saveExpense = async (e: Expense, shoppingId?: string) => {
     validateExpense(e, dataRef.current.members);
@@ -976,6 +1016,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
         setError,
         refresh,
         reviewAction,
+        disputePayment,
         monthReview: data.monthReview || emptyReview(),
         monthReviewAvailable: data.monthReviewAvailable !== false,
         saveExpense,
@@ -1059,6 +1100,7 @@ export function useStore(): Data & {
   deleteShoppingItem: (id: string) => Promise<void>;
   monthReview: import("./monthEnd").MonthReview;
   monthReviewAvailable: boolean;
+  disputePayment: (command: DisputeCommand) => Promise<void>;
   reviewAction: (command: ReviewCommand, version: number) => Promise<void>;
   saveExpense: (e: Expense, shoppingId?: string) => Promise<void>;
   deleteExpense: (e: Expense) => Promise<void>;

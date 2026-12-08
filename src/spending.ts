@@ -119,3 +119,60 @@ export function previousMonth(date: string) {
   const [year, month] = date.slice(0, 7).split("-").map(Number);
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
 }
+
+export function compareSpending(
+  expenses: SpendingExpense[],
+  firstMonth: string,
+  secondMonth: string,
+) {
+  const first = spendingBreakdown(expenses, firstMonth);
+  const second = spendingBreakdown(expenses, secondMonth);
+  const left = new Map(first.rows.map((row) => [row.category, row.cents]));
+  const right = new Map(second.rows.map((row) => [row.category, row.cents]));
+  const rows = [...new Set([...left.keys(), ...right.keys()])].map(
+    (category) => ({
+      category,
+      first: left.get(category) || 0,
+      second: right.get(category) || 0,
+    }),
+  );
+  rows.sort(
+    (a, b) =>
+      b.first - a.first ||
+      b.second - a.second ||
+      a.category.localeCompare(b.category),
+  );
+  return { first, second, rows };
+}
+
+export function recommendedLimits(
+  expenses: SpendingExpense[],
+  current: string,
+) {
+  const months = [
+    ...new Set(expenses.map((expense) => expense.date.slice(0, 7))),
+  ]
+    .filter((month) => month < current)
+    .sort()
+    .reverse();
+  const reports: ReturnType<typeof spendingBreakdown>[] = [];
+  for (const month of months) {
+    const report = spendingBreakdown(expenses, month);
+    if (report.count) reports.push(report);
+    if (reports.length === 3) break;
+  }
+  if (!reports.length) return [];
+  return ["Groceries", "Dining", "Household", "Subscriptions"].flatMap(
+    (category) => {
+      const total = reports.reduce(
+        (sum, report) =>
+          sum +
+          (report.rows.find((row) => row.category === category)?.cents || 0),
+        0,
+      );
+      return total
+        ? [{ category, cents: Math.ceil(total / reports.length / 500) * 500 }]
+        : [];
+    },
+  );
+}

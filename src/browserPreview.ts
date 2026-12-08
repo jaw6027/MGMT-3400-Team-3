@@ -1,3 +1,4 @@
+import { applyPaymentDispute, PaymentDispute } from "./paymentDisputes";
 import { applyReview, emptyReview, MonthReview } from "./monthEnd";
 import {
   assertDocumentDuplicates,
@@ -80,6 +81,7 @@ type Database = {
   chores?: Chore[];
   choreCompletions?: ChoreCompletion[];
   cashPayments?: CashPayment[];
+  paymentDisputes?: PaymentDispute[];
   users: User[];
   households: Household[];
   members: PreviewMember[];
@@ -381,6 +383,29 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
             db.monthReviews[house] = next;
             await save(db);
             return json(next);
+          }
+          if (name === "payment_dispute_apply") {
+            const house = payload.household_id;
+            if (!active || active.household_id !== house)
+              throw new Error("Join an active household to manage disputes.");
+            const { command } = payload;
+            const disputes = db.paymentDisputes || [];
+            const paymentId =
+              command.type === "open"
+                ? command.repayment_id
+                : disputes.find((d) => d.id === command.id)?.repayment_id;
+            const payment = db.repayments.find(
+              (r) => r.id === paymentId && r.household_id === house,
+            );
+            if (!payment) throw new Error("This payment is unavailable.");
+            db.paymentDisputes = applyPaymentDispute(
+              disputes,
+              payment,
+              active,
+              command,
+            );
+            await save(db);
+            return json(null);
           }
           if (name === "grocery_snapshot" || name === "grocery_apply") {
             const house = payload.household_id;
@@ -999,6 +1024,17 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
               (s) =>
                 s.household_id === active?.household_id &&
                 s.household_id === filter("household_id"),
+            );
+          else if (table === "payment_disputes")
+            rows = (db.paymentDisputes || []).filter(
+              (d) =>
+                active &&
+                d.household_id === active.household_id &&
+                db.repayments.some(
+                  (r) =>
+                    r.id === d.repayment_id &&
+                    [r.from_id, r.to_id].includes(active.id),
+                ),
             );
           else if (table === "cash_payments")
             rows = (db.cashPayments || []).filter(
