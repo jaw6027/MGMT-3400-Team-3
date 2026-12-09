@@ -44,12 +44,22 @@ test("catalog plans require assignees, log actual purchases, and remember the re
   await page
     .getByRole("button", { name: "Log Milk purchase", exact: true })
     .click();
+  const buyerPrompt = page.getByText("Who bought it?", { exact: true });
+  const assigned = page.getByRole("button", {
+    name: "Alex Morgan (you)",
+    exact: true,
+  });
+  const actual = page.getByRole("button", { name: "Jordan Lee", exact: true });
+  await expect(buyerPrompt).toBeInViewport();
+  await expect(actual).toBeInViewport();
+  await expect(assigned).toHaveAttribute("aria-pressed", "true");
+  await actual.click();
+  await expect(actual).toHaveAttribute("aria-pressed", "true");
+  await expect(assigned).toHaveAttribute("aria-pressed", "false");
   await expect(
     page.getByLabel("What did you buy? *", { exact: true }),
   ).toHaveValue("Milk");
   await page.getByLabel("Total (USD) *", { exact: true }).fill("10.01");
-  // Jordan really paid, even though Alex was assigned the errand.
-  await page.getByRole("button", { name: "Jordan", exact: true }).click();
   await page
     .getByRole("button", { name: "Save purchase", exact: true })
     .click();

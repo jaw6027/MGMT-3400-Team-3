@@ -1661,6 +1661,9 @@ function PurchaseEditor({
 }) {
   const st = useStore();
   const self = st.members.find((m) => m.user_id === st.user?.id);
+  const assignedBuyer = shoppingItem
+    ? st.members.find((m) => m.id === shoppingItem.assigned_to)
+    : undefined;
   const [id] = useState(expense?.id || uid());
   const [oneTime, setOneTime] = useState(
     Boolean(expense?.one_time ?? shoppingItem?.one_time),
@@ -1691,9 +1694,8 @@ function PurchaseEditor({
     ),
     [paidBy, setPaidBy] = useState(
       expense?.paid_by ||
-        (shoppingItem &&
-        st.members.some((m) => m.id === shoppingItem.assigned_to && !m.left_at)
-          ? shoppingItem.assigned_to
+        (assignedBuyer && !assignedBuyer.left_at
+          ? assignedBuyer.id
           : self?.id) ||
         "",
     ),
@@ -2146,14 +2148,58 @@ function PurchaseEditor({
       setBusy(false);
     }
   };
+  const buyerPicker = (
+    <View style={{ gap: 9 }}>
+      <Txt style={{ fontFamily: "DMBold", fontSize: 12 }}>
+        {shoppingItem ? "Who bought it?" : "Who paid? *"}
+      </Txt>
+      {shoppingItem && (
+        <Txt style={s.muted}>
+          Assigned to {assignedBuyer?.name || "Former roommate"}. Select the
+          roommate who actually paid.
+        </Txt>
+      )}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {available.map((m) => (
+          <Chip
+            label={
+              (shoppingItem ? m.name : m.name.split(" ")[0]) +
+              (m.id === self?.id ? " (you)" : "")
+            }
+            key={m.id}
+            active={paidBy === m.id}
+            onPress={() => setPaidBy(m.id)}
+          />
+        ))}
+      </View>
+      {paidBy !== self?.id && (
+        <Txt style={{ fontSize: 11, color: C.muted }}>
+          Only the roommate who paid can edit or delete this purchase.
+        </Txt>
+      )}
+    </View>
+  );
   return (
     <Sheet
-      title={expense ? "Edit purchase" : "Add a purchase"}
+      title={
+        expense
+          ? "Edit purchase"
+          : shoppingItem
+            ? "Log purchase"
+            : "Add a purchase"
+      }
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <Txt style={s.muted}>Big shop or small thing, every share counts.</Txt>
+      {shoppingItem ? (
+        <View style={[s.card, { gap: 12 }]}>
+          <Title style={{ fontSize: 22 }}>{shoppingItem.name}</Title>
+          {buyerPicker}
+        </View>
+      ) : (
+        <Txt style={s.muted}>Big shop or small thing, every share counts.</Txt>
+      )}
       <View style={{ gap: 12 }}>
         <Title style={{ fontSize: 22 }}>
           Receipt or utility statement <Txt style={s.muted}>(optional)</Txt>
@@ -2357,24 +2403,7 @@ function PurchaseEditor({
           placeholder="YYYY-MM-DD"
         />
       </View>
-      <View style={{ gap: 9 }}>
-        <Txt style={{ fontFamily: "DMBold", fontSize: 12 }}>Who paid? *</Txt>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {available.map((m) => (
-            <Chip
-              label={m.name.split(" ")[0] + (m.id === self?.id ? " (you)" : "")}
-              key={m.id}
-              active={paidBy === m.id}
-              onPress={() => setPaidBy(m.id)}
-            />
-          ))}
-        </View>
-        {paidBy !== self?.id && (
-          <Txt style={{ fontSize: 11, color: C.muted }}>
-            Only the roommate who paid can edit or delete this purchase.
-          </Txt>
-        )}
-      </View>
+      {!shoppingItem && buyerPicker}
       <Field
         label="Store (optional)"
         value={store}
