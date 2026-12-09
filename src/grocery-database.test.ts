@@ -223,6 +223,54 @@ it("deduplicates low reports, reuses catalog plans and atomically connects resto
     lastPurchased: null,
   });
 });
+it("reports and purchases low essentials without a grocery rotation", async () => {
+  const [paper, towels] = emptyGrocery().essentials;
+  const existing = uuid(730);
+  const created = uuid(731);
+  await rpc("save_shopping_item", [
+    {
+      id: existing,
+      household_id: house,
+      name: "Toilet Paper",
+      category: "Bathroom",
+      catalog_id: "bathroom-toilet-paper",
+      assigned_to: mb,
+      one_time: false,
+    },
+  ]);
+  await act({ kind: "low", essentialId: paper.id, shoppingId: uuid(732) });
+  await act({ kind: "low", essentialId: towels.id, shoppingId: created });
+  await act({ kind: "low", essentialId: paper.id, shoppingId: uuid(733) }, 0);
+  const before = await state();
+  expect(before.rotation).toBeNull();
+  expect(before.essentials.slice(0, 2)).toMatchObject([
+    { low: true, shoppingId: existing },
+    { low: true, shoppingId: created },
+  ]);
+  const items = (await db.query("select id,assigned_to from shopping_items"))
+    .rows;
+  expect(items).toHaveLength(2);
+  expect(items).toEqual(
+    expect.arrayContaining([
+      { id: existing, assigned_to: mb },
+      { id: created, assigned_to: ma },
+    ]),
+  );
+
+  await rpc("save_shopping_purchase", [existing, expense()]);
+  expect((await state()).essentials[0]).toMatchObject({
+    low: false,
+    lastPurchased: groceryToday(),
+  });
+  await act({ ...config(), participants: [mc] });
+  expect(
+    (
+      await db.query("select assigned_to from shopping_items where id=$1", [
+        created,
+      ])
+    ).rows[0],
+  ).toEqual({ assigned_to: mc });
+});
 it("prevents shopping edits or removal from bypassing an active restock assignment", async () => {
   await act(config());
   const essential = emptyGrocery().essentials[0];

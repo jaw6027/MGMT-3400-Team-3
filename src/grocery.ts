@@ -153,7 +153,7 @@ export function upcomingGroceries(
 }
 export function syncGroceryShopping(data: Data, day = groceryToday()): Data {
   const state = data.grocery;
-  if (!state?.rotation) return data;
+  if (!state) return data;
   return {
     ...data,
     shoppingItems: (data.shoppingItems || []).map((item) => {
@@ -297,11 +297,8 @@ export function applyGrocery(
       : [...state.essentials, updated];
     event.item = updated.name;
   } else if (command.kind === "low") {
-    assert(r, "Create a grocery rotation first.");
     const item = state.essentials.find((e) => e.id === command.essentialId);
     assert(item, "This essential is unavailable.");
-    const owner = restockOwner(state, item, result.members, day);
-    assert(owner, "Choose active restock participants in the schedule.");
     const canonical = canonicalShoppingItem(item.name, item.category);
     // Reuse the household's existing matching planned item, including catalog items.
     const planned = (result.shoppingItems || []).find(
@@ -310,6 +307,13 @@ export function applyGrocery(
         s.item_key === canonical.item_key &&
         !s.expense_id,
     );
+    const plannedBuyer = result.members.find(
+      (m) => m.id === planned?.assigned_to && !m.left_at,
+    );
+    const owner =
+      restockOwner(state, item, result.members, day) ||
+      plannedBuyer?.id ||
+      actor.id;
     assert(
       planned ||
         !(result.shoppingItems || []).some((s) => s.id === command.shoppingId),
@@ -431,7 +435,7 @@ export function checkGroceryPurchase(
   const owner = restockOwner(data.grocery, item, data.members, day);
   assert(
     data.members.some(
-      (m) => m.id === owner && m.user_id === userId && !m.left_at,
+      (m) => (!owner || m.id === owner) && m.user_id === userId && !m.left_at,
     ),
     "Only the assigned restocker can mark this item as purchased. Refresh to check whose turn it is.",
   );

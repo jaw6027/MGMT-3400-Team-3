@@ -26,6 +26,35 @@ export async function startGroceries(page: Page, preview: boolean) {
   ).toBeVisible();
 }
 export function groceryFlows(preview: boolean) {
+  test("reports and buys an essential before a rotation is configured", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    if (preview) await button(page, "Open sample household").click();
+    await groceryNav(page);
+
+    const report = button(page, "Running Low Toilet Paper");
+    await expect(report).toBeEnabled();
+    await report.click();
+    await expect(report).toBeDisabled();
+    await expect(
+      page.getByText("Toilet Paper is on the shared shopping list.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    await button(page, "Open shared shopping list").click();
+    await expect(
+      page.getByText("Assigned to Alex Morgan", { exact: true }),
+    ).toBeVisible();
+    await button(page, "Mark Toilet Paper as purchased").click();
+    await page.getByLabel("Total (USD) *", { exact: true }).fill("12.00");
+    await button(page, "Save purchase").click();
+    await groceryNav(page);
+    await expect(report).toBeEnabled();
+    await expect(button(page, "Create grocery rotation")).toBeVisible();
+  });
+
   for (const width of [390, 1366])
     test(`${width < 1000 ? "phone" : "desktop"}: rotation, restocking, shared expense and persisted fairness`, async ({
       page,

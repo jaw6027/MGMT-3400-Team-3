@@ -327,7 +327,7 @@ export default function ShoppingList({
                                   : `Log ${item.name} purchase`
                               }
                               disabled={Boolean(
-                                essential && restocker !== currentMember?.id,
+                                restocker && restocker !== currentMember?.id,
                               )}
                               icon="Check"
                               onPress={() => onPurchase(item)}

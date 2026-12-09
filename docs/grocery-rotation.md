@@ -28,7 +28,9 @@ The plain Expo demo runs as Alex only. Use the packaged preview's separate sampl
 
 Eight essentials are provided: toilet paper, paper towels, dish soap, laundry detergent, trash bags, cleaning supplies, hand soap and shared food items. **Add custom essential** supports other supplies using the existing shopping categories. Quantity is optional descriptive text; the app does not estimate consumption. Edit details updates the quantity/note and the associated pending plan. Grocery/restock history is preserved when schedules change. Deleted linked purchase records reopen the associated essential as Running Low so the list and ledger stay consistent.
 
-Only the assigned restocker can record a linked restock purchase. Other household shopping items keep their existing permissions. The actual payer and people sharing the bill are chosen separately. Existing payer-only edit/delete permissions remain intact. A trip can have multiple different expense records, but the same receipt should never be counted twice.
+You can report **Running Low** before setting up a schedule. An existing shopping plan keeps its active assignee. A new plan is assigned to the roommate who reports it. Any active roommate can record the purchase until the rotation assigns an active restocker. Once the rotation assigns someone, that restocker records the purchase and can choose who actually paid and who shares the bill.
+
+Other household shopping items keep their existing permissions. Existing payer-only edit/delete permissions remain intact. A trip can have multiple different expense records, but the same receipt should never be counted twice.
 
 ## Storage, sharing and reminders
 
@@ -40,7 +42,7 @@ Only the assigned restocker can record a linked restock purchase. Other househol
 
 ## Deploy and maintain
 
-For an existing live Supabase project, apply **`supabase/migrations/202611190007_grocery_rotation.sql` once after all earlier migrations, before deploying the updated app**. It adds household-isolated state and an optional `expenses.grocery_trip_id`, and wraps existing purchase/shopping RPCs while retaining their validations. There are no new secrets or paid APIs. Live hosting, multi-device and provider integrations still require your own configured project; local database tests use actual migrations/RLS through PGlite.
+For an existing live Supabase project, apply the pending migrations in order before deploying the updated app. **`202611190007_grocery_rotation.sql`** adds household-isolated state and an optional `expenses.grocery_trip_id`. **`202612080001_unscheduled_restock.sql`** enables reporting and restocking before a rotation is configured. Local database tests exercise the migrations and row-level security through PGlite.
 
 Key files:
 

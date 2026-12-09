@@ -506,7 +506,9 @@ export default function GroceryRotation({
         <Txt style={s.muted}>
           {g.rotation?.mode === "separate"
             ? `Separate restock rotation: each item starts at a different roommate in your chosen order. Responsibilities change every ${g.rotation.restockDays} days from ${g.rotation.restockStart}, independent of grocery trips.`
-            : "Grocery Rotation: the current grocery shopper is also responsible for items on the restocking list."}{" "}
+            : g.rotation
+              ? "The current grocery shopper is also responsible for items on the restocking list."
+              : "You can add low essentials to the shopping list before setting up a rotation."}{" "}
           Any roommate can report Running Low. The existing shared Shopping list
           is used, with one active entry per essential.
         </Txt>
@@ -523,10 +525,11 @@ export default function GroceryRotation({
           />
         </View>
         {(filter ? low : g.essentials).map((item) => {
-          const responsible = restockOwner(g, item, members, day);
+          const restocker = restockOwner(g, item, members, day);
           const shopping = (st.shoppingItems as ShoppingItem[]).find(
             (i) => i.id === item.shoppingId && !i.expense_id,
           );
+          const responsible = restocker || shopping?.assigned_to;
           return (
             <View key={item.id} style={[s.card, { gap: 12 }]}>
               <View style={[s.between, { gap: 10 }]}>
@@ -561,7 +564,7 @@ export default function GroceryRotation({
                   secondary
                   label={item.low ? "On restocking list" : "Running Low"}
                   accessibilityLabel={`Running Low ${item.name}`}
-                  disabled={item.low || !g.rotation || busy}
+                  disabled={item.low || busy}
                   onPress={() =>
                     run(
                       () =>
@@ -588,7 +591,9 @@ export default function GroceryRotation({
                     small
                     label="Mark as Purchased"
                     accessibilityLabel={`Mark ${item.name} as purchased`}
-                    disabled={responsible !== self?.id || busy}
+                    disabled={
+                      busy || Boolean(restocker && restocker !== self?.id)
+                    }
                     onPress={() =>
                       onPurchase({
                         ...shopping,
@@ -598,7 +603,7 @@ export default function GroceryRotation({
                   />
                 )}
               </View>
-              {item.low && responsible !== self?.id && (
+              {item.low && restocker && restocker !== self?.id && (
                 <Txt style={{ fontSize: 12, color: C.muted }}>
                   {name(responsible)} can record this restock purchase. The
                   payer and expense shares are chosen separately.
