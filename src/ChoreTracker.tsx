@@ -9,6 +9,7 @@ import {
   choreFrequencies,
   choreAssignee,
   choreCompletionPreview,
+  isOneTimeChoreComplete,
   lastChoreCompletion,
 } from "./chores";
 import { Button, Chip, Field, Sheet, Title, Txt, C, s } from "./ui";
@@ -109,8 +110,14 @@ export default function ChoreTracker() {
       });
       setAdding(false);
     });
+  const oneTime = frequency === "One-time";
   const chores = st.chores
-    .filter((c) => c.archived === (view === "Archived"))
+    .filter((chore) =>
+      view === "Archived"
+        ? chore.archived
+        : !chore.archived &&
+          !isOneTimeChoreComplete(chore, st.choreCompletions),
+    )
     .sort(
       (a, b) =>
         a.next_due_date.localeCompare(b.next_due_date) ||
@@ -186,7 +193,7 @@ export default function ChoreTracker() {
                   {entry.assignment_mode === "fixed"
                     ? "Fixed member"
                     : "Taking turns"}
-                  {!entry.advanced_schedule
+                  {entry.frequency !== "One-time" && !entry.advanced_schedule
                     ? " · Earlier completion; schedule unchanged"
                     : ""}
                 </Txt>
@@ -249,7 +256,9 @@ export default function ChoreTracker() {
                     ? "Overdue"
                     : item.next_due_date === today()
                       ? "Due today"
-                      : "Next due"}{" "}
+                      : item.frequency === "One-time"
+                        ? "Due"
+                        : "Next due"}{" "}
                   · {item.next_due_date}
                 </Txt>
                 <Txt>
@@ -375,29 +384,44 @@ export default function ChoreTracker() {
                 onPress={() => setFrequency(f)}
               />
             ))}
+            {custom && (
+              <Chip
+                label="One-time"
+                active={oneTime}
+                onPress={() => {
+                  setFrequency("One-time");
+                  setMode("fixed");
+                  setRoster(assigned ? [assigned] : []);
+                }}
+              />
+            )}
           </View>
           <Txt bold>Who takes care of it?</Txt>
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            <Chip
-              label="Fixed member"
-              active={mode === "fixed"}
-              onPress={() => {
-                setMode("fixed");
-                setRoster(roster.slice(0, 1));
-                setAssigned(roster[0] || "");
-              }}
-            />
-            <Chip
-              label="Take turns"
-              active={mode === "rotate"}
-              onPress={() => setMode("rotate")}
-            />
-          </View>
-          <Txt muted>
-            {mode === "fixed"
-              ? "This member stays assigned until your household edits the chore."
-              : "Choose at least two roommates. Selection order sets the rotation."}
-          </Txt>
+          {!oneTime && (
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+              <Chip
+                label="Fixed member"
+                active={mode === "fixed"}
+                onPress={() => {
+                  setMode("fixed");
+                  setRoster(roster.slice(0, 1));
+                  setAssigned(roster[0] || "");
+                }}
+              />
+              <Chip
+                label="Take turns"
+                active={mode === "rotate"}
+                onPress={() => setMode("rotate")}
+              />
+            </View>
+          )}
+          {!oneTime && (
+            <Txt muted>
+              {mode === "fixed"
+                ? "This member stays assigned until your household edits the chore."
+                : "Choose at least two roommates. Selection order sets the rotation."}
+            </Txt>
+          )}
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
             {active.map((m) => (
               <Chip
@@ -425,14 +449,16 @@ export default function ChoreTracker() {
             </>
           )}
           <Field
-            label="Next due date (YYYY-MM-DD)"
+            label={
+              oneTime ? "Due date (YYYY-MM-DD)" : "Next due date (YYYY-MM-DD)"
+            }
             value={due}
             onChangeText={setDue}
           />
           <Txt muted>
-            After completion, the next due date is counted from the day it was
-            completed. Biweekly means every 14 days; monthly means the same day
-            next month, or its last day.
+            {oneTime
+              ? "After completion, this task appears in Completion history."
+              : "After completion, the next due date is counted from the day it was completed. Biweekly means every 14 days; monthly means the same day next month, or its last day."}
           </Txt>
           {errorView}
           <Button label="Save chore" loading={busy} onPress={save} />
@@ -443,7 +469,7 @@ export default function ChoreTracker() {
           <Txt bold>{logging.name}</Txt>
           <Txt>
             Recording as {self?.name}. You can help with another roommate’s
-            turn.
+            chore.
           </Txt>
           <Field
             label="Completed on (YYYY-MM-DD)"
@@ -452,9 +478,11 @@ export default function ChoreTracker() {
           />
           {preview && (
             <Txt muted>
-              {preview.advances
-                ? `Next: ${member(preview.assigned_to)} · due ${preview.next_due_date}`
-                : "This is an earlier completion. The upcoming assignment and due date will stay the same."}
+              {logging.frequency === "One-time"
+                ? "Saving will mark this one-time task complete."
+                : preview.advances
+                  ? `Next: ${member(preview.assigned_to)} · due ${preview.next_due_date}`
+                  : "This is an earlier completion. The upcoming assignment and due date will stay the same."}
             </Txt>
           )}
           {errorView}

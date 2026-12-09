@@ -77,7 +77,7 @@ export type Chore = {
   household_id: string;
   catalog_id: string | null;
   name: string;
-  frequency: "Daily" | "Weekly" | "Biweekly" | "Monthly";
+  frequency: "Daily" | "Weekly" | "Biweekly" | "Monthly" | "One-time";
   assignment_mode: "fixed" | "rotate";
   member_ids: string[];
   assigned_to: string;

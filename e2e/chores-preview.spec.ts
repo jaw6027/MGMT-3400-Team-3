@@ -128,3 +128,48 @@ test("custom fixed chores support validation, undo, editing, archive and restore
     page.getByText("Water all plants", { exact: true }),
   ).toBeVisible();
 });
+
+test("a one-time custom chore stays in history without scheduling another turn", async ({
+  page,
+}) => {
+  const name = "Put up Christmas lights";
+  await button(page, "Custom chore").click();
+  await page.getByLabel("Chore name", { exact: true }).fill(name);
+  await button(page, "One-time").click();
+  await expect(button(page, "Take turns")).toHaveCount(0);
+  await button(page, "Jordan Lee").click();
+  await page
+    .getByLabel("Due date (YYYY-MM-DD)", { exact: true })
+    .fill("2026-01-01");
+  await button(page, "Save chore").click();
+  await expect(
+    page.getByText("Assigned to Jordan Lee", { exact: true }),
+  ).toBeVisible();
+
+  const log = button(page, `Log completion for ${name}`);
+  await log.click();
+  await page
+    .getByLabel("Completed on (YYYY-MM-DD)", { exact: true })
+    .fill("2026-01-02");
+  await expect(
+    page.getByText("Saving will mark this one-time task complete."),
+  ).toBeVisible();
+  await button(page, "Save completion").click();
+  await expect(log).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("tab", { name: "Chore Tracker", exact: true }).click();
+  await expect(log).toHaveCount(0);
+  await button(page, "Completion history").click();
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Alex Morgan completed this on 2026-01-02."),
+  ).toBeVisible();
+  await expect(page.getByText("One-time · Fixed member")).toBeVisible();
+  await button(page, "Undo my completion").click();
+  await button(page, "Confirm undo").click();
+  await expect(
+    page.getByText(`${name} · Undone`, { exact: true }),
+  ).toBeVisible();
+  await button(page, "Upcoming").click();
+  await expect(log).toBeVisible();
+});

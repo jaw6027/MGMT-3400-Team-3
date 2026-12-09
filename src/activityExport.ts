@@ -1,5 +1,6 @@
 import type { Data } from "./core";
 import { balances } from "./core";
+import { isOneTimeChoreComplete } from "./chores";
 import { statementStatus } from "./monthEnd";
 import type { Due, PaymentRequest } from "./payments";
 
@@ -419,7 +420,9 @@ export function activityTables(
         c.frequency,
         c.assignment_mode,
         name(c.assigned_to),
-        c.next_due_date,
+        isOneTimeChoreComplete(c, data.choreCompletions || [])
+          ? null
+          : c.next_due_date,
         c.archived,
       ]),
     },

@@ -640,112 +640,112 @@ export function Provider({ children }: { children: React.ReactNode }) {
     if (item.household_id !== dataRef.current.household?.id)
       throw new Error("Choose a chore from this household.");
     validateChore(item, dataRef.current.members);
-    if (demo) {
-      const old = dataRef.current.chores?.find((c) => c.id === item.id);
-      if (old && old.version !== item.version)
-        throw new Error(
-          "This chore changed. Close and reopen it before saving.",
-        );
-      await persist({
-        ...dataRef.current,
-        chores: [
-          {
-            ...item,
-            name: canonicalChoreName(item.name, item.catalog_id),
-            version: (old?.version || 0) + 1,
-            created_by: old?.created_by || user!.id,
-            created_at: old?.created_at || item.created_at,
-          },
-          ...(dataRef.current.chores || []).filter((c) => c.id !== item.id),
-        ],
+    if (demo)
+      return mutateDemoData((latest) => {
+        const old = latest.chores?.find((c) => c.id === item.id);
+        if (old && old.version !== item.version)
+          throw new Error(
+            "This chore changed. Close and reopen it before saving.",
+          );
+        return {
+          ...latest,
+          chores: [
+            {
+              ...item,
+              name: canonicalChoreName(item.name, item.catalog_id),
+              version: (old?.version || 0) + 1,
+              created_by: old?.created_by || user!.id,
+              created_at: old?.created_at || item.created_at,
+            },
+            ...(latest.chores || []).filter((c) => c.id !== item.id),
+          ],
+        };
       });
-    } else {
-      const { error } = await client().rpc("save_chore", { payload: item });
-      if (error) throw error;
-      await refresh();
-    }
+    const { error } = await client().rpc("save_chore", { payload: item });
+    if (error) throw error;
+    await refresh();
   };
   const setChoreArchived = async (item: Chore, archived: boolean) => {
-    if (demo) {
-      const current = dataRef.current.chores?.find((c) => c.id === item.id);
-      if (!current || current.version !== item.version)
-        throw new Error("This chore changed. Refresh and try again.");
-      await persist({
-        ...dataRef.current,
-        chores: dataRef.current.chores!.map((c) =>
-          c.id === item.id ? { ...c, archived, version: c.version + 1 } : c,
-        ),
+    if (demo)
+      return mutateDemoData((latest) => {
+        const current = latest.chores?.find((c) => c.id === item.id);
+        if (!current || current.version !== item.version)
+          throw new Error("This chore changed. Refresh and try again.");
+        return {
+          ...latest,
+          chores: latest.chores!.map((c) =>
+            c.id === item.id ? { ...c, archived, version: c.version + 1 } : c,
+          ),
+        };
       });
-    } else {
-      const { error } = await client().rpc("set_chore_archived", {
-        chore_id: item.id,
-        is_archived: archived,
-        expected_version: item.version,
-      });
-      if (error) throw error;
-      await refresh();
-    }
+    const { error } = await client().rpc("set_chore_archived", {
+      chore_id: item.id,
+      is_archived: archived,
+      expected_version: item.version,
+    });
+    if (error) throw error;
+    await refresh();
   };
   const logChore = async (item: Chore, date: string, id: string) => {
-    if (demo) {
-      const current = dataRef.current.chores?.find((c) => c.id === item.id);
-      if (!current) throw new Error("Chore unavailable.");
-      const result = makeChoreCompletion(
-        current,
-        dataRef.current.choreCompletions || [],
-        dataRef.current.members,
-        user!.id,
-        id,
-        date,
-        item.version,
-        choreTimezone(),
-      );
-      if (!result.replayed)
-        await persist({
-          ...dataRef.current,
-          chores: dataRef.current.chores!.map((c) =>
+    if (demo)
+      return mutateDemoData((latest) => {
+        const current = latest.chores?.find((c) => c.id === item.id);
+        if (!current) throw new Error("Chore unavailable.");
+        const result = makeChoreCompletion(
+          current,
+          latest.choreCompletions || [],
+          latest.members,
+          user!.id,
+          id,
+          date,
+          item.version,
+          choreTimezone(),
+        );
+        if (result.replayed) return latest;
+        return {
+          ...latest,
+          chores: latest.chores!.map((c) =>
             c.id === item.id ? result.chore : c,
           ),
           choreCompletions: [
             result.completion,
-            ...(dataRef.current.choreCompletions || []),
+            ...(latest.choreCompletions || []),
           ],
-        });
-    } else {
-      const { error } = await client().rpc("log_chore_completion", {
-        completion_id: id,
-        chore_id: item.id,
-        completed_on: date,
-        expected_version: item.version,
-        client_timezone: choreTimezone(),
+        };
       });
-      if (error) throw error;
-      await refresh();
-    }
+    const { error } = await client().rpc("log_chore_completion", {
+      completion_id: id,
+      chore_id: item.id,
+      completed_on: date,
+      expected_version: item.version,
+      client_timezone: choreTimezone(),
+    });
+    if (error) throw error;
+    await refresh();
   };
   const undoChore = async (entry: ChoreCompletion) => {
-    if (demo) {
-      const current = dataRef.current.chores?.find(
-        (c) => c.id === entry.chore_id,
-      );
-      if (!current) throw new Error("Chore unavailable.");
-      const result = undoChoreCompletion(current, entry, user!.id);
-      await persist({
-        ...dataRef.current,
-        chores: dataRef.current.chores!.map((c) =>
-          c.id === current.id ? result.chore : c,
-        ),
-        choreCompletions: dataRef.current.choreCompletions!.map((c) =>
-          c.id === entry.id ? result.completion : c,
-        ),
+    if (demo)
+      return mutateDemoData((latest) => {
+        const current = latest.chores?.find((c) => c.id === entry.chore_id);
+        if (!current) throw new Error("Chore unavailable.");
+        const stored = latest.choreCompletions?.find((c) => c.id === entry.id);
+        if (!stored) throw new Error("Completion unavailable.");
+        const result = undoChoreCompletion(current, stored, user!.id);
+        return {
+          ...latest,
+          chores: latest.chores!.map((c) =>
+            c.id === current.id ? result.chore : c,
+          ),
+          choreCompletions: latest.choreCompletions!.map((c) =>
+            c.id === entry.id ? result.completion : c,
+          ),
+        };
       });
-    } else {
-      const { error } = await client().rpc("undo_chore_completion", {
-        completion_id: entry.id,
-      });
-      if (error) throw error;
-      await refresh();
-    }
+    const { error } = await client().rpc("undo_chore_completion", {
+      completion_id: entry.id,
+    });
+    if (error) throw error;
+    await refresh();
   };
   const repay = async (r: Repayment) => {
     if (r.method === "cash" || r.method === "venmo" || r.method === "zelle")

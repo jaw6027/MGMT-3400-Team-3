@@ -21,7 +21,7 @@ export function canonicalChoreName(name: string, catalogId: string | null) {
 }
 export function nextChoreDue(
   completedOn: string,
-  frequency: Chore["frequency"],
+  frequency: (typeof choreFrequencies)[number],
 ) {
   if (!validDate(completedOn))
     throw new Error("Use a valid completion date in YYYY-MM-DD format.");
@@ -44,8 +44,14 @@ export function nextChoreDue(
 }
 export function validateChore(chore: Chore, members: Member[]) {
   canonicalChoreName(chore.name, chore.catalog_id);
-  if (!choreFrequencies.includes(chore.frequency))
-    throw new Error("Choose Daily, Weekly, Biweekly, or Monthly.");
+  if (chore.frequency === "One-time") {
+    if (chore.catalog_id || chore.assignment_mode !== "fixed")
+      throw new Error(
+        "Choose a custom chore and one roommate for a one-time task.",
+      );
+  } else if (!choreFrequencies.includes(chore.frequency)) {
+    throw new Error("Choose Daily, Weekly, Biweekly, Monthly, or One-time.");
+  }
   if (!["fixed", "rotate"].includes(chore.assignment_mode))
     throw new Error("Choose a fixed member or a rotating assignment.");
   if (
@@ -93,6 +99,20 @@ export function lastChoreCompletion(
       )[0] || null
   );
 }
+export function isOneTimeChoreComplete(
+  chore: Chore,
+  history: ChoreCompletion[],
+) {
+  return (
+    chore.frequency === "One-time" &&
+    history.some(
+      (entry) =>
+        entry.chore_id === chore.id &&
+        entry.frequency === "One-time" &&
+        !entry.voided_at,
+    )
+  );
+}
 export function choreCompletionPreview(
   chore: Chore,
   completedOn: string,
@@ -105,6 +125,13 @@ export function choreCompletionPreview(
     throw new Error(
       "Reassign this chore to a current roommate before logging a completion.",
     );
+  if (chore.frequency === "One-time")
+    return {
+      advances: false,
+      scheduledMember: assigned,
+      next_due_date: chore.next_due_date,
+      assigned_to: chore.assigned_to,
+    };
   const last = lastChoreCompletion(chore.id, history),
     advances = !last || completedOn > last.completed_on;
   const active = activeChoreRoster(chore, members);
@@ -151,6 +178,8 @@ export function makeChoreCompletion(
     throw new Error("Restore this chore before logging a completion.");
   if (!validDate(completedOn) || completedOn > localToday)
     throw new Error("Choose a valid completion date on or before today.");
+  if (isOneTimeChoreComplete(chore, history))
+    throw new Error("This one-time chore has already been completed.");
   if (
     history.some(
       (c) =>

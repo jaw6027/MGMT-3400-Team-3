@@ -173,6 +173,42 @@ it("keeps fixed owners and applies calendar month rounding", async () => {
     ).rows[0].advanced_schedule,
   ).toBe(false);
 });
+it("completes a one-time custom chore once and permits completion again after undo", async () => {
+  const oneTime = plan({
+    catalog_id: null,
+    name: "Put up Christmas lights",
+    frequency: "One-time",
+  });
+  await rejects(() => rpc("save_chore", [oneTime]), /one roommate/);
+  await rpc("save_chore", [
+    { ...oneTime, assignment_mode: "fixed", member_ids: [mb], assigned_to: mb },
+  ]);
+  await complete();
+  await complete();
+  expect(await row()).toMatchObject({
+    frequency: "One-time",
+    next_due_date: "2026-01-01",
+    assigned_to: mb,
+    version: 2,
+  });
+  const history = (await db.query("select * from chore_completions")).rows;
+  expect(history).toHaveLength(1);
+  expect(history[0]).toMatchObject({
+    frequency: "One-time",
+    advanced_schedule: false,
+    completed_by: ma,
+  });
+  await rejects(
+    () => complete(eid2, "2026-02-01", 2),
+    /already been completed/,
+  );
+  await rpc("undo_chore_completion", [eid]);
+  await complete(eid2, "2026-02-01", 3);
+  expect(
+    (await db.query("select id from chore_completions where voided_at is null"))
+      .rows,
+  ).toEqual([{ id: eid2 }]);
+});
 it("validates date, time zone, frequency, and assignment without partial history", async () => {
   await rejects(
     () => rpc("save_chore", [plan({ frequency: "Yearly" })]),

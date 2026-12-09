@@ -7,6 +7,7 @@ import {
   makeChoreCompletion,
   undoChoreCompletion,
   choreAssignee,
+  isOneTimeChoreComplete,
 } from "./chores";
 const members: Member[] = [
   { id: "a", user_id: "ua", name: "Alex" },
@@ -144,4 +145,25 @@ it("requires valid frequency, real member choices, names and rotation rosters", 
   ])
     expect(() => validateChore(chore(extra as any), members)).toThrow();
   validateChore(chore(), members);
+});
+
+it("keeps completed one-time chores out of the schedule until the log is undone", () => {
+  const item = chore({
+    frequency: "One-time",
+    assignment_mode: "fixed",
+    member_ids: ["b"],
+    assigned_to: "b",
+  });
+  validateChore(item, members);
+  const first = log(item, [], "2026-01-02");
+  expect(first.chore).toMatchObject({
+    assigned_to: item.assigned_to,
+    next_due_date: item.next_due_date,
+  });
+  expect(isOneTimeChoreComplete(first.chore, [first.completion])).toBe(true);
+  expect(() =>
+    log(first.chore, [first.completion], "2026-01-03", "ua", "another"),
+  ).toThrow(/already been completed/);
+  const undone = undoChoreCompletion(first.chore, first.completion, "ua");
+  expect(isOneTimeChoreComplete(undone.chore, [undone.completion])).toBe(false);
 });
