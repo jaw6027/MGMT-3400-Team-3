@@ -45,6 +45,15 @@ const row = async () =>
   ).rows[0];
 const complete = (id = eid, date = "2026-01-31", version = 1, zone = "UTC") =>
   rpc("log_chore_completion", [id, sid, date, version, zone]);
+const completeWith = (members: string[], id = eid, version = 1) =>
+  rpc("log_chore_completion_with_members", [
+    id,
+    sid,
+    "2026-01-31",
+    version,
+    "UTC",
+    `{${members.join(",")}}`,
+  ]);
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create schema storage;
@@ -172,6 +181,49 @@ it("keeps fixed owners and applies calendar month rounding", async () => {
       )
     ).rows[0].advanced_schedule,
   ).toBe(false);
+});
+it("assigns a shared chore and records verified household participants together", async () => {
+  const shared = plan({ assignment_mode: "together" });
+  await rejects(
+    () => rpc("save_chore", [{ ...shared, member_ids: [ma] }]),
+    /at least two roommates to work together/,
+  );
+  await rpc("save_chore", [shared]);
+  await rejects(() => completeWith([]), /at least one roommate/);
+  await rejects(() => completeWith([ma, foreign]), /current household/);
+  await rejects(() => completeWith([mb, mb]), /distinct/);
+  await as(c);
+  await rejects(() => completeWith([ma, mb]), /not available/);
+  await as(a);
+  await completeWith([mb, ma]);
+  await completeWith([mb, ma]);
+  await rejects(() => completeWith([mb]), /reference is already in use/);
+  await rejects(
+    () => completeWith([ma, mb], eid2, 2),
+    /already has a completion/,
+  );
+  expect(await row()).toMatchObject({
+    assigned_to: ma,
+    member_ids: [ma, mb],
+    next_due_date: "2026-02-07",
+    version: 2,
+  });
+  const history = await db.query("select * from chore_completions");
+  expect(history.rows).toHaveLength(1);
+  expect(history.rows[0]).toMatchObject({
+    completed_by: mb,
+    completed_by_ids: [mb, ma],
+    recorded_by: a,
+    assignment_mode: "together",
+  });
+  await as(b);
+  await rejects(() => rpc("undo_chore_completion", [eid]), /own/);
+  await as(a);
+  await rpc("undo_chore_completion", [eid]);
+  expect(await row()).toMatchObject({
+    next_due_date: "2026-01-01",
+    version: 3,
+  });
 });
 it("completes a one-time custom chore once and permits completion again after undo", async () => {
   const oneTime = plan({

@@ -75,9 +75,9 @@ export function yearlyChoreAnchor(chore: Chore, previous?: Chore) {
 export function validateChore(chore: Chore, members: Member[]) {
   canonicalChoreName(chore.name, chore.catalog_id);
   if (chore.frequency === "One-time") {
-    if (chore.catalog_id || chore.assignment_mode !== "fixed")
+    if (chore.catalog_id || chore.assignment_mode === "rotate")
       throw new Error(
-        "Choose a custom chore and one roommate for a one-time task.",
+        "Choose a custom chore and one roommate or a group for a one-time task.",
       );
   } else if (!choreFrequencies.includes(chore.frequency)) {
     throw new Error(
@@ -86,8 +86,8 @@ export function validateChore(chore: Chore, members: Member[]) {
   }
   if (chore.frequency === "Yearly" && chore.catalog_id)
     throw new Error("Choose a custom chore for a yearly task.");
-  if (!["fixed", "rotate"].includes(chore.assignment_mode))
-    throw new Error("Choose a fixed member or a rotating assignment.");
+  if (!["fixed", "rotate", "together"].includes(chore.assignment_mode))
+    throw new Error("Choose a fixed member, a rotation, or a group.");
   if (
     !Array.isArray(chore.member_ids) ||
     !chore.member_ids.length ||
@@ -101,6 +101,8 @@ export function validateChore(chore: Chore, members: Member[]) {
     throw new Error("Choose one fixed member.");
   if (chore.assignment_mode === "rotate" && chore.member_ids.length < 2)
     throw new Error("Choose at least two roommates to take turns.");
+  if (chore.assignment_mode === "together" && chore.member_ids.length < 2)
+    throw new Error("Choose at least two roommates to work together.");
   if (!chore.member_ids.includes(chore.assigned_to))
     throw new Error("Choose whose turn comes first.");
   if (!validDate(chore.next_due_date))
@@ -133,6 +135,9 @@ export function lastChoreCompletion(
       )[0] || null
   );
 }
+export const choreCompletionMembers = (entry: ChoreCompletion) =>
+  entry.completed_by_ids ?? [entry.completed_by];
+
 export function isOneTimeChoreComplete(
   chore: Chore,
   history: ChoreCompletion[],
@@ -150,7 +155,7 @@ export function isOneTimeChoreComplete(
 export function choreCompletionPreview(
   chore: Chore,
   completedOn: string,
-  completedBy: string,
+  completedBy: string[],
   members: Member[],
   history: ChoreCompletion[],
 ) {
@@ -171,7 +176,9 @@ export function choreCompletionPreview(
   const active = activeChoreRoster(chore, members);
   let next = assigned;
   if (chore.assignment_mode === "rotate") {
-    const previous = active.includes(completedBy) ? completedBy : assigned;
+    const previous = completedBy.includes(assigned)
+      ? assigned
+      : active.find((id) => completedBy.includes(id)) || assigned;
     next = active[(active.indexOf(previous) + 1) % active.length];
   }
   return {
@@ -198,15 +205,21 @@ export function makeChoreCompletion(
   expectedVersion: number,
   timezone = "UTC",
   localToday = today(),
+  completedBy?: string[],
 ) {
   const actor = members.find((m) => m.user_id === userId && !m.left_at);
   if (!actor) throw new Error("Join this household before logging a chore.");
+  const participants = completedBy ?? [actor.id];
+  if (!Array.isArray(participants) || !participants.length)
+    throw new Error("Choose at least one roommate who completed the chore.");
   const old = history.find((c) => c.id === id);
   if (old) {
     if (
       old.chore_id === chore.id &&
       old.recorded_by === userId &&
-      old.completed_on === completedOn
+      old.completed_on === completedOn &&
+      JSON.stringify(choreCompletionMembers(old)) ===
+        JSON.stringify(participants)
     )
       return { chore, completion: old, replayed: true };
     throw new Error("This completion reference is already in use.");
@@ -217,6 +230,13 @@ export function makeChoreCompletion(
     throw new Error("Restore this chore before logging a completion.");
   if (!validDate(completedOn) || completedOn > localToday)
     throw new Error("Choose a valid completion date on or before today.");
+  if (
+    new Set(participants).size !== participants.length ||
+    participants.some((id) => !members.some((m) => m.id === id && !m.left_at))
+  )
+    throw new Error(
+      "Choose distinct current household members who completed the chore.",
+    );
   if (isOneTimeChoreComplete(chore, history))
     throw new Error("This one-time chore has already been completed.");
   if (
@@ -233,7 +253,7 @@ export function makeChoreCompletion(
   const next = choreCompletionPreview(
       chore,
       completedOn,
-      actor.id,
+      participants,
       members,
       history,
     ),
@@ -243,7 +263,8 @@ export function makeChoreCompletion(
     household_id: chore.household_id,
     chore_id: chore.id,
     chore_name: chore.name,
-    completed_by: actor.id,
+    completed_by: participants[0],
+    completed_by_ids: participants,
     recorded_by: userId,
     completed_on: completedOn,
     scheduled_for: chore.next_due_date,

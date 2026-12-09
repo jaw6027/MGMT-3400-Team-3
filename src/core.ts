@@ -79,7 +79,7 @@ export type Chore = {
   name: string;
   frequency:
     "Daily" | "Weekly" | "Biweekly" | "Monthly" | "Yearly" | "One-time";
-  assignment_mode: "fixed" | "rotate";
+  assignment_mode: "fixed" | "rotate" | "together";
   member_ids: string[];
   assigned_to: string;
   next_due_date: string;
@@ -96,6 +96,7 @@ export type ChoreCompletion = {
   chore_id: string;
   chore_name: string;
   completed_by: string;
+  completed_by_ids?: string[];
   recorded_by: string;
   completed_on: string;
   scheduled_for: string;

@@ -106,6 +106,30 @@ it("rotates after the actual completer and skips departed roommates", () => {
   expect(r.chore.assigned_to).toBe("c");
   expect(choreAssignee(chore({ assigned_to: "b" }), departed)).toBe("a");
 });
+it("credits all helpers on a rotating chore and advances the scheduled member only once", () => {
+  const item = chore();
+  const result = makeChoreCompletion(
+    item,
+    [],
+    members,
+    "ub",
+    "group-entry",
+    "2026-01-01",
+    item.version,
+    "UTC",
+    "2026-12-31",
+    ["c", "a"],
+  );
+  expect(result.completion).toMatchObject({
+    completed_by: "c",
+    completed_by_ids: ["c", "a"],
+    recorded_by: "ub",
+  });
+  expect(result.chore).toMatchObject({
+    assigned_to: "b",
+    next_due_date: "2026-01-08",
+  });
+});
 it("backfills history without changing the current turn or due date", () => {
   const first = log(chore(), [], "2026-01-10");
   const older = log(

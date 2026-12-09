@@ -1,6 +1,10 @@
 import type { Data } from "./core";
 import { balances } from "./core";
-import { isOneTimeChoreComplete } from "./chores";
+import {
+  activeChoreRoster,
+  choreCompletionMembers,
+  isOneTimeChoreComplete,
+} from "./chores";
 import { statementStatus } from "./monthEnd";
 import type { Due, PaymentRequest } from "./payments";
 
@@ -419,7 +423,9 @@ export function activityTables(
         c.name,
         c.frequency,
         c.assignment_mode,
-        name(c.assigned_to),
+        c.assignment_mode === "together"
+          ? activeChoreRoster(c, data.members).map(name).join(", ")
+          : name(c.assigned_to),
         isOneTimeChoreComplete(c, data.choreCompletions || [])
           ? null
           : c.next_due_date,
@@ -440,7 +446,7 @@ export function activityTables(
       rows: (data.choreCompletions || []).map((c) => [
         c.id,
         c.chore_name,
-        name(c.completed_by),
+        choreCompletionMembers(c).map(name).join(", "),
         c.completed_on,
         c.scheduled_for,
         name(c.recorded_by),

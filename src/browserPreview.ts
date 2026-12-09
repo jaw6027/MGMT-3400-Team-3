@@ -631,6 +631,7 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
             [
               "set_chore_archived",
               "log_chore_completion",
+              "log_chore_completion_with_members",
               "undo_chore_completion",
             ].includes(name || "")
           ) {
@@ -651,7 +652,10 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
                 throw new Error("This chore changed. Refresh and try again.");
               item.archived = payload.is_archived;
               item.version++;
-            } else if (name === "log_chore_completion") {
+            } else if (
+              name === "log_chore_completion" ||
+              name === "log_chore_completion_with_members"
+            ) {
               const result = makeChoreCompletion(
                 item,
                 db.choreCompletions!,
@@ -661,6 +665,8 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
                 payload.completed_on,
                 payload.expected_version,
                 payload.client_timezone,
+                undefined,
+                payload.completion_member_ids,
               );
               if (!result.replayed) {
                 db.chores = db.chores!.map((c) =>

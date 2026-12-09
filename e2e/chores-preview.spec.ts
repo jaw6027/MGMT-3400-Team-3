@@ -205,3 +205,56 @@ test("a yearly custom chore returns on the same seasonal date after a late compl
   ).toHaveValue("2026-12-01");
   await expect(button(page, "Yearly")).toHaveAttribute("aria-pressed", "true");
 });
+
+test("roommates can share a chore and record one completion with the people who helped", async ({
+  page,
+}) => {
+  const name = "Put up Christmas lights together";
+  await button(page, "Custom chore").click();
+  await page.getByLabel("Chore name", { exact: true }).fill(name);
+  await button(page, "One-time").click();
+  await button(page, "Work together").click();
+  await button(page, "Jordan Lee").click();
+  await button(page, "Save chore").click();
+  await expect(page.getByRole("alert")).toContainText("at least two roommates");
+  await button(page, "Sam Rivera").click();
+  await button(page, "Save chore").click();
+  await expect(
+    page.getByText("Assigned to Jordan Lee and Sam Rivera", { exact: true }),
+  ).toBeVisible();
+
+  const log = button(page, `Log completion for ${name}`);
+  await log.click();
+  await expect(button(page, "Jordan Lee")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(button(page, "Sam Rivera")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await button(page, "Sam Rivera").click();
+  await button(page, "Riley Chen").click();
+  await page
+    .getByLabel("Completed on (YYYY-MM-DD)", { exact: true })
+    .fill("2026-01-02");
+  await button(page, "Save completion").click();
+  await expect(log).toHaveCount(0);
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Chore Tracker", exact: true }).click();
+  await button(page, "Completion history").click();
+  await expect(page.getByText(name, { exact: true })).toHaveCount(1);
+  await expect(
+    page.getByText("Jordan Lee and Riley Chen completed this on 2026-01-02.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await button(page, "Undo my completion").click();
+  await button(page, "Confirm undo").click();
+  await expect(
+    page.getByText(`${name} · Undone`, { exact: true }),
+  ).toBeVisible();
+  await button(page, "Upcoming").click();
+  await expect(log).toBeVisible();
+});

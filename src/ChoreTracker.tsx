@@ -5,14 +5,23 @@ import { today, validDate } from "./core";
 import { uid } from "./backend";
 import { useStore } from "./store";
 import {
+  activeChoreRoster,
   choreCatalog,
   choreFrequencies,
   choreAssignee,
+  choreCompletionMembers,
   choreCompletionPreview,
   isOneTimeChoreComplete,
   lastChoreCompletion,
 } from "./chores";
 import { Button, Chip, Field, Sheet, Title, Txt, C, s } from "./ui";
+
+const assignmentLabels = {
+  fixed: "Fixed member",
+  rotate: "Taking turns",
+  together: "Work together",
+};
+
 export default function ChoreTracker() {
   const st = useStore(),
     active = st.members.filter((m) => !m.left_at),
@@ -30,6 +39,7 @@ export default function ChoreTracker() {
     [due, setDue] = useState(today()),
     [query, setQuery] = useState(""),
     [logging, setLogging] = useState<Chore | null>(null),
+    [completedBy, setCompletedBy] = useState<string[]>([]),
     [date, setDate] = useState(today()),
     [archive, setArchive] = useState<Chore | null>(null),
     [undo, setUndo] = useState<ChoreCompletion | null>(null),
@@ -40,6 +50,12 @@ export default function ChoreTracker() {
     completionId = useRef("");
   const member = (id: string) =>
     st.members.find((m) => m.id === id)?.name || "Former roommate";
+  const memberList = (ids: string[]) => {
+    const names = ids.map(member);
+    return names.length < 2
+      ? names.join("")
+      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  };
   const run = async (fn: () => Promise<void>) => {
     if (lock.current) return;
     lock.current = true;
@@ -71,14 +87,16 @@ export default function ChoreTracker() {
     setCatalogId(item?.catalog_id || null);
     setFrequency(item?.frequency || "Weekly");
     setMode(item?.assignment_mode || "fixed");
-    setRoster(
-      item?.member_ids.filter((id) => active.some((m) => m.id === id)) || [],
-    );
-    setAssigned(item?.assigned_to || "");
+    setRoster(item ? activeChoreRoster(item, st.members) : []);
+    setAssigned(item ? choreAssignee(item, st.members) || "" : "");
     setDue(item?.next_due_date || today());
     setQuery("");
     setError("");
     setAdding(true);
+  };
+  const fixAssignment = () => {
+    setMode("fixed");
+    setRoster(assigned ? [assigned] : []);
   };
   const toggle = (id: string) => {
     if (mode === "fixed") {
@@ -130,11 +148,11 @@ export default function ChoreTracker() {
   );
   let preview: ReturnType<typeof choreCompletionPreview> | null = null;
   try {
-    if (logging && self && validDate(date))
+    if (logging && completedBy.length && validDate(date))
       preview = choreCompletionPreview(
         logging,
         date,
-        self.id,
+        completedBy,
         st.members,
         st.choreCompletions,
       );
@@ -185,14 +203,11 @@ export default function ChoreTracker() {
                   {entry.voided_at ? " · Undone" : ""}
                 </Txt>
                 <Txt>
-                  {member(entry.completed_by)} completed this on{" "}
+                  {memberList(choreCompletionMembers(entry))} completed this on{" "}
                   {entry.completed_on}.
                 </Txt>
                 <Txt muted>
-                  {entry.frequency} ·{" "}
-                  {entry.assignment_mode === "fixed"
-                    ? "Fixed member"
-                    : "Taking turns"}
+                  {entry.frequency} · {assignmentLabels[entry.assignment_mode]}
                   {entry.frequency !== "One-time" && !entry.advanced_schedule
                     ? " · Earlier completion; schedule unchanged"
                     : ""}
@@ -232,6 +247,7 @@ export default function ChoreTracker() {
           )}
           {chores.map((item) => {
             const assignee = choreAssignee(item, st.members),
+              group = activeChoreRoster(item, st.members),
               last = lastChoreCompletion(item.id, st.choreCompletions);
             return (
               <View key={item.id} style={[s.card, { gap: 10 }]}>
@@ -239,10 +255,7 @@ export default function ChoreTracker() {
                   {item.name}
                 </Txt>
                 <Txt>
-                  {item.frequency} ·{" "}
-                  {item.assignment_mode === "fixed"
-                    ? "Fixed member"
-                    : "Taking turns"}
+                  {item.frequency} · {assignmentLabels[item.assignment_mode]}
                 </Txt>
                 <Txt
                   style={{
@@ -263,22 +276,16 @@ export default function ChoreTracker() {
                 </Txt>
                 <Txt>
                   {assignee
-                    ? `Assigned to ${member(assignee)}`
+                    ? `Assigned to ${item.assignment_mode === "together" ? memberList(group) : member(assignee)}`
                     : "Needs reassignment — member left"}
                 </Txt>
                 {item.assignment_mode === "rotate" && (
-                  <Txt muted>
-                    Rotation:{" "}
-                    {item.member_ids
-                      .filter((id) => active.some((m) => m.id === id))
-                      .map(member)
-                      .join(" → ")}
-                  </Txt>
+                  <Txt muted>Rotation: {group.map(member).join(" → ")}</Txt>
                 )}
                 {last && (
                   <Txt muted>
-                    Last completed by {member(last.completed_by)} ·{" "}
-                    {last.completed_on}
+                    Last completed by {memberList(choreCompletionMembers(last))}{" "}
+                    · {last.completed_on}
                   </Txt>
                 )}
                 <View
@@ -292,6 +299,13 @@ export default function ChoreTracker() {
                       disabled={!assignee}
                       onPress={() => {
                         setLogging(item);
+                        setCompletedBy(
+                          item.assignment_mode === "together"
+                            ? group
+                            : self
+                              ? [self.id]
+                              : [],
+                        );
                         setDate(today());
                         completionId.current = uid();
                         setError("");
@@ -392,38 +406,38 @@ export default function ChoreTracker() {
                 active={oneTime}
                 onPress={() => {
                   setFrequency("One-time");
-                  setMode("fixed");
-                  setRoster(assigned ? [assigned] : []);
+                  if (mode === "rotate") fixAssignment();
                 }}
               />
             )}
           </View>
           <Txt bold>Who takes care of it?</Txt>
-          {!oneTime && (
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-              <Chip
-                label="Fixed member"
-                active={mode === "fixed"}
-                onPress={() => {
-                  setMode("fixed");
-                  setRoster(roster.slice(0, 1));
-                  setAssigned(roster[0] || "");
-                }}
-              />
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            <Chip
+              label="Fixed member"
+              active={mode === "fixed"}
+              onPress={fixAssignment}
+            />
+            <Chip
+              label="Work together"
+              active={mode === "together"}
+              onPress={() => setMode("together")}
+            />
+            {!oneTime && (
               <Chip
                 label="Take turns"
                 active={mode === "rotate"}
                 onPress={() => setMode("rotate")}
               />
-            </View>
-          )}
-          {!oneTime && (
-            <Txt muted>
-              {mode === "fixed"
-                ? "This member stays assigned until your household edits the chore."
+            )}
+          </View>
+          <Txt muted>
+            {mode === "fixed"
+              ? "Choose one roommate."
+              : mode === "together"
+                ? "Choose at least two roommates to share the same chore."
                 : "Choose at least two roommates. Selection order sets the rotation."}
-            </Txt>
-          )}
+          </Txt>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
             {active.map((m) => (
               <Chip
@@ -471,10 +485,24 @@ export default function ChoreTracker() {
       {logging && (
         <Sheet title="Log chore completion" onClose={close}>
           <Txt bold>{logging.name}</Txt>
-          <Txt>
-            Recording as {self?.name}. You can help with another roommate’s
-            chore.
-          </Txt>
+          <Txt muted>Recorded by {self?.name}</Txt>
+          <Txt bold>Who helped complete it?</Txt>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {active.map((m) => (
+              <Chip
+                key={m.id}
+                label={m.name}
+                active={completedBy.includes(m.id)}
+                onPress={() =>
+                  setCompletedBy((selected) =>
+                    selected.includes(m.id)
+                      ? selected.filter((id) => id !== m.id)
+                      : [...selected, m.id],
+                  )
+                }
+              />
+            ))}
+          </View>
           <Field
             label="Completed on (YYYY-MM-DD)"
             value={date}
@@ -485,7 +513,7 @@ export default function ChoreTracker() {
               {logging.frequency === "One-time"
                 ? "Saving will mark this one-time task complete."
                 : preview.advances
-                  ? `Next: ${member(preview.assigned_to)} · due ${preview.next_due_date}`
+                  ? `Next: ${logging.assignment_mode === "together" ? memberList(activeChoreRoster(logging, st.members)) : member(preview.assigned_to)} · due ${preview.next_due_date}`
                   : "This is an earlier completion. The upcoming assignment and due date will stay the same."}
             </Txt>
           )}
@@ -493,9 +521,15 @@ export default function ChoreTracker() {
           <Button
             label="Save completion"
             loading={busy}
+            disabled={!completedBy.length}
             onPress={() =>
               run(async () => {
-                await st.logChore(logging, date, completionId.current);
+                await st.logChore(
+                  logging,
+                  date,
+                  completionId.current,
+                  completedBy,
+                );
                 setLogging(null);
               })
             }

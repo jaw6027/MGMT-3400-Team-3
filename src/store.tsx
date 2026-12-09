@@ -688,7 +688,12 @@ export function Provider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
     await refresh();
   };
-  const logChore = async (item: Chore, date: string, id: string) => {
+  const logChore = async (
+    item: Chore,
+    date: string,
+    id: string,
+    completedBy: string[],
+  ) => {
     if (demo)
       return mutateDemoData((latest) => {
         const current = latest.chores?.find((c) => c.id === item.id);
@@ -702,6 +707,8 @@ export function Provider({ children }: { children: React.ReactNode }) {
           date,
           item.version,
           choreTimezone(),
+          undefined,
+          completedBy,
         );
         if (result.replayed) return latest;
         return {
@@ -715,12 +722,13 @@ export function Provider({ children }: { children: React.ReactNode }) {
           ],
         };
       });
-    const { error } = await client().rpc("log_chore_completion", {
+    const { error } = await client().rpc("log_chore_completion_with_members", {
       completion_id: id,
       chore_id: item.id,
       completed_on: date,
       expected_version: item.version,
       client_timezone: choreTimezone(),
+      completion_member_ids: completedBy,
     });
     if (error) throw error;
     await refresh();
@@ -1096,7 +1104,12 @@ export function useStore(): Data & {
   choreCompletions: ChoreCompletion[];
   saveChore: (item: Chore) => Promise<void>;
   setChoreArchived: (item: Chore, archived: boolean) => Promise<void>;
-  logChore: (item: Chore, date: string, id: string) => Promise<void>;
+  logChore: (
+    item: Chore,
+    date: string,
+    id: string,
+    completedBy: string[],
+  ) => Promise<void>;
   undoChore: (entry: ChoreCompletion) => Promise<void>;
   saveShoppingItem: (item: ShoppingItem) => Promise<void>;
   deleteShoppingItem: (id: string) => Promise<void>;
