@@ -31,6 +31,7 @@ import {
 } from "./grocery";
 import {
   canonicalChoreName,
+  yearlyChoreAnchor,
   validateChore,
   makeChoreCompletion,
   undoChoreCompletion,
@@ -615,6 +616,7 @@ export function createBrowserPreviewBackend(storage: Storage = AsyncStorage) {
               {
                 ...item,
                 name: canonicalChoreName(item.name, item.catalog_id),
+                yearly_anchor: yearlyChoreAnchor(item, old),
                 archived: old?.archived || false,
                 version: (old?.version || 0) + 1,
                 created_by: old?.created_by || user.id,

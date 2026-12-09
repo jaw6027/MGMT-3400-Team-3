@@ -67,6 +67,19 @@ it.each([
 ] as const)("calculates %s %s as %s", (day, freq, next) =>
   expect(nextChoreDue(day, freq)).toBe(next),
 );
+it.each([
+  ["2026-11-27", "2026-12-01", "2026-12-01", "2027-12-01"],
+  ["2026-12-04", "2026-12-01", "2026-12-01", "2027-12-01"],
+  ["2026-11-01", "2024-12-01", "2024-12-01", "2026-12-01"],
+  ["2026-12-01", "2024-12-01", "2024-12-01", "2027-12-01"],
+  ["2024-02-29", "2024-02-29", "2024-02-29", "2025-02-28"],
+  ["2027-02-28", "2027-02-28", "2024-02-29", "2028-02-29"],
+])(
+  "schedules a yearly completion on %s against due date %s and anchor %s",
+  (done, due, anchor, next) => {
+    expect(nextChoreDue(done, "Yearly", due, anchor)).toBe(next);
+  },
+);
 it("keeps fixed ownership even when a roommate helps", () => {
   const r = log(
     chore({ assignment_mode: "fixed", member_ids: ["b"], assigned_to: "b" }),
@@ -137,7 +150,8 @@ it("retries idempotently and allows only the author to undo an unchanged chore",
 it("requires valid frequency, real member choices, names and rotation rosters", () => {
   for (const extra of [
     { name: " " },
-    { frequency: "Yearly" },
+    { frequency: "Every season" },
+    { frequency: "Yearly", catalog_id: "take-out-trash" },
     { member_ids: ["a", "a"] },
     { member_ids: ["foreign"] },
     { member_ids: ["a"] },

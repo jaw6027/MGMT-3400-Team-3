@@ -376,14 +376,16 @@ export default function ChoreTracker() {
           )}
           <Txt bold>How often?</Txt>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {choreFrequencies.map((f) => (
-              <Chip
-                key={f}
-                label={f}
-                active={frequency === f}
-                onPress={() => setFrequency(f)}
-              />
-            ))}
+            {choreFrequencies
+              .filter((f) => custom || f !== "Yearly")
+              .map((f) => (
+                <Chip
+                  key={f}
+                  label={f}
+                  active={frequency === f}
+                  onPress={() => setFrequency(f)}
+                />
+              ))}
             {custom && (
               <Chip
                 label="One-time"
@@ -458,7 +460,9 @@ export default function ChoreTracker() {
           <Txt muted>
             {oneTime
               ? "After completion, this task appears in Completion history."
-              : "After completion, the next due date is counted from the day it was completed. Biweekly means every 14 days; monthly means the same day next month, or its last day."}
+              : frequency === "Yearly"
+                ? "Completion advances this chore to its next annual due date. In years without February 29, it is due February 28."
+                : "After completion, the next due date is counted from the day it was completed. Biweekly means every 14 days; monthly means the same day next month, or its last day."}
           </Txt>
           {errorView}
           <Button label="Save chore" loading={busy} onPress={save} />

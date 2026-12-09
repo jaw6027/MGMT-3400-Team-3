@@ -389,7 +389,7 @@ export const supportTopics: SupportTopic[] = [
     question: "How do I organize chores?",
     patterns: [/\b(chore|chores|responsibilities|cleaning|housework)\b/],
     answer:
-      "1. Open Chore Tracker (Chores on the phone navigation).\n2. Choose Add chore or Custom chore.\n3. Set its recurrence, fixed member or Take turns order, and next due date. For a one-time custom task, choose One-time and select a roommate and due date. Select Save chore.\n4. Use Log completion when done and review Completion history. Completed one-time tasks leave Upcoming.\n\nChore schedules track due dates; they do not send background push reminders.",
+      "1. Open Chore Tracker (Chores on the phone navigation).\n2. Choose Add chore or Custom chore.\n3. Set its recurrence, fixed member or Take turns order, and next due date. For a seasonal custom task, choose Yearly to keep the same month and day. For a one-time custom task, choose One-time and select a roommate and due date. Select Save chore.\n4. Use Log completion when done and review Completion history. Completed one-time tasks leave Upcoming.\n\nChore schedules track due dates; they do not send background push reminders.",
     destination: "Chore Tracker",
     followUps: ["How do reminders work?", "Find a Feature"],
   },

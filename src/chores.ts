@@ -7,6 +7,7 @@ export const choreFrequencies = [
   "Weekly",
   "Biweekly",
   "Monthly",
+  "Yearly",
 ] as const;
 export function canonicalChoreName(name: string, catalogId: string | null) {
   if (catalogId) {
@@ -22,11 +23,31 @@ export function canonicalChoreName(name: string, catalogId: string | null) {
 export function nextChoreDue(
   completedOn: string,
   frequency: (typeof choreFrequencies)[number],
+  scheduledFor = completedOn,
+  yearlyAnchor = scheduledFor,
 ) {
   if (!validDate(completedOn))
     throw new Error("Use a valid completion date in YYYY-MM-DD format.");
   if (!choreFrequencies.includes(frequency))
-    throw new Error("Choose Daily, Weekly, Biweekly, or Monthly.");
+    throw new Error("Choose Daily, Weekly, Biweekly, Monthly, or Yearly.");
+  if (frequency === "Yearly") {
+    if (!validDate(scheduledFor) || !validDate(yearlyAnchor))
+      throw new Error("Use a valid due date in YYYY-MM-DD format.");
+    const year = Math.max(
+      Number(scheduledFor.slice(0, 4)) + 1,
+      Number(completedOn.slice(0, 4)),
+    );
+    const monthDay = yearlyAnchor.slice(5);
+    const anniversary = (year: number) => {
+      const calendarYear = String(year).padStart(4, "0");
+      const date = `${calendarYear}-${monthDay}`;
+      return monthDay === "02-29" && !validDate(date)
+        ? `${calendarYear}-02-28`
+        : date;
+    };
+    const next = anniversary(year);
+    return next > completedOn ? next : anniversary(year + 1);
+  }
   const d = new Date(completedOn + "T12:00:00Z");
   if (frequency === "Monthly") {
     const day = d.getUTCDate();
@@ -42,6 +63,15 @@ export function nextChoreDue(
     );
   return d.toISOString().slice(0, 10);
 }
+export function yearlyChoreAnchor(chore: Chore, previous?: Chore) {
+  if (chore.frequency !== "Yearly") return null;
+  if (
+    previous?.frequency === "Yearly" &&
+    previous.next_due_date === chore.next_due_date
+  )
+    return previous.yearly_anchor ?? chore.next_due_date;
+  return chore.next_due_date;
+}
 export function validateChore(chore: Chore, members: Member[]) {
   canonicalChoreName(chore.name, chore.catalog_id);
   if (chore.frequency === "One-time") {
@@ -50,8 +80,12 @@ export function validateChore(chore: Chore, members: Member[]) {
         "Choose a custom chore and one roommate for a one-time task.",
       );
   } else if (!choreFrequencies.includes(chore.frequency)) {
-    throw new Error("Choose Daily, Weekly, Biweekly, Monthly, or One-time.");
+    throw new Error(
+      "Choose Daily, Weekly, Biweekly, Monthly, Yearly, or One-time.",
+    );
   }
+  if (chore.frequency === "Yearly" && chore.catalog_id)
+    throw new Error("Choose a custom chore for a yearly task.");
   if (!["fixed", "rotate"].includes(chore.assignment_mode))
     throw new Error("Choose a fixed member or a rotating assignment.");
   if (
@@ -144,7 +178,12 @@ export function choreCompletionPreview(
     advances,
     scheduledMember: assigned,
     next_due_date: advances
-      ? nextChoreDue(completedOn, chore.frequency)
+      ? nextChoreDue(
+          completedOn,
+          chore.frequency,
+          chore.next_due_date,
+          chore.yearly_anchor ?? chore.next_due_date,
+        )
       : chore.next_due_date,
     assigned_to: advances ? next : chore.assigned_to,
   };

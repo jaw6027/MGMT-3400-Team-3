@@ -173,3 +173,35 @@ test("a one-time custom chore stays in history without scheduling another turn",
   await button(page, "Upcoming").click();
   await expect(log).toBeVisible();
 });
+
+test("a yearly custom chore returns on the same seasonal date after a late completion", async ({
+  page,
+}) => {
+  const name = "Put up Christmas lights";
+  await button(page, "Custom chore").click();
+  await page.getByLabel("Chore name", { exact: true }).fill(name);
+  await button(page, "Yearly").click();
+  await button(page, "Alex Morgan").click();
+  await page
+    .getByLabel("Next due date (YYYY-MM-DD)", { exact: true })
+    .fill("2025-12-01");
+  await button(page, "Save chore").click();
+  await button(page, `Log completion for ${name}`).click();
+  await page
+    .getByLabel("Completed on (YYYY-MM-DD)", { exact: true })
+    .fill("2025-12-05");
+  await expect(
+    page.getByText("Next: Alex Morgan · due 2026-12-01", { exact: true }),
+  ).toBeVisible();
+  await button(page, "Save completion").click();
+  await expect(
+    page.getByText("Yearly · Fixed member", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("tab", { name: "Chore Tracker", exact: true }).click();
+  await button(page, `Edit ${name}`).click();
+  await expect(
+    page.getByLabel("Next due date (YYYY-MM-DD)", { exact: true }),
+  ).toHaveValue("2026-12-01");
+  await expect(button(page, "Yearly")).toHaveAttribute("aria-pressed", "true");
+});

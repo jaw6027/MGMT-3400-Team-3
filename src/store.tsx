@@ -28,6 +28,7 @@ import {
 } from "./grocery";
 import {
   canonicalChoreName,
+  yearlyChoreAnchor,
   validateChore,
   makeChoreCompletion,
   undoChoreCompletion,
@@ -653,6 +654,7 @@ export function Provider({ children }: { children: React.ReactNode }) {
             {
               ...item,
               name: canonicalChoreName(item.name, item.catalog_id),
+              yearly_anchor: yearlyChoreAnchor(item, old),
               version: (old?.version || 0) + 1,
               created_by: old?.created_by || user!.id,
               created_at: old?.created_at || item.created_at,

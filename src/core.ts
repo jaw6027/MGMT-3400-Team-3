@@ -77,11 +77,13 @@ export type Chore = {
   household_id: string;
   catalog_id: string | null;
   name: string;
-  frequency: "Daily" | "Weekly" | "Biweekly" | "Monthly" | "One-time";
+  frequency:
+    "Daily" | "Weekly" | "Biweekly" | "Monthly" | "Yearly" | "One-time";
   assignment_mode: "fixed" | "rotate";
   member_ids: string[];
   assigned_to: string;
   next_due_date: string;
+  yearly_anchor?: string | null;
   archived: boolean;
   version: number;
   created_at: string;

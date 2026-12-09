@@ -209,9 +209,40 @@ it("completes a one-time custom chore once and permits completion again after un
       .rows,
   ).toEqual([{ id: eid2 }]);
 });
+it("keeps yearly chores on their seasonal date after late completions and edits", async () => {
+  const yearly = plan({
+    frequency: "Yearly",
+    catalog_id: null,
+    name: "Annual leap-day chore",
+    next_due_date: "2020-02-29",
+  });
+  await rejects(
+    () => rpc("save_chore", [{ ...yearly, catalog_id: "take-out-trash" }]),
+    /custom chore/,
+  );
+  await rpc("save_chore", [yearly]);
+  await complete(eid, "2021-03-01");
+  expect(await row()).toMatchObject({
+    next_due_date: "2022-02-28",
+    assigned_to: mb,
+  });
+  await rpc("save_chore", [
+    {
+      ...yearly,
+      name: "Updated annual leap-day chore",
+      next_due_date: "2022-02-28",
+      assigned_to: mb,
+      version: 2,
+    },
+  ]);
+  await complete(eid2, "2023-03-01", 3);
+  expect(await row()).toMatchObject({ next_due_date: "2024-02-29" });
+  await rpc("undo_chore_completion", [eid2]);
+  expect(await row()).toMatchObject({ next_due_date: "2022-02-28" });
+});
 it("validates date, time zone, frequency, and assignment without partial history", async () => {
   await rejects(
-    () => rpc("save_chore", [plan({ frequency: "Yearly" })]),
+    () => rpc("save_chore", [plan({ frequency: "Every season" })]),
     /Choose Daily/,
   );
   await rejects(
